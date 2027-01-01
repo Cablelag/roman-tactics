@@ -1,0 +1,65 @@
+/* THE STEAM DECK LAYER. It lies over the finished game and changes nothing in it:
+   - the game's own controller code goes on as it is. This stands between it and the controller (navigator.getGamepads), so a button used here isn't also used there
+   - the right stick puts a gold ring on any button on the screen, and A presses it. That reaches everything the game's own controls don't
+   - the left stick pressed in shows what every button does. Full screen, sound and the tunes are started here too */
+window.DECK = (() => {
+  const $ = s => document.querySelector(s), shows = e => !!e && !e.hidden && e.getClientRects().length > 0, A = 0, B = 1, L3 = 10, UP = 12, DOWN = 13, LEFT = 14, RIGHT = 15;
+  /* ---- the tunes, fetched when one is wanted ---- */
+  const tune = async f => { const r = await fetch(f); if (!r.ok) throw new Error(`${f}: ${r.status}`); const b = new Uint8Array(await r.arrayBuffer()); let s = ''; for (let i = 0; i < b.length; i += 24576) s += String.fromCharCode.apply(null, b.subarray(i, i + 24576)); return 'data:audio/ogg;base64,' + btoa(s); };
+  /* ---- the controller ---- */
+  const native = navigator.getGamepads?.bind(navigator), live = p => p && (p.buttons.some(b => b.pressed) || p.axes.some(a => Math.abs(a) > .5)); let last = -1, pad = null, down = [], held = {}, masked = new Set(), until = [], blind = false;
+  /* more than one may be plugged in: the one last touched counts */
+  function read() { let l = []; try { l = [...(native?.() || [])].filter(Boolean); } catch {} const hot = l.find(live); if (hot) last = hot.index; return l.find(p => p.index == last) || l.find(p => p.mapping == 'standard') || l[0] || null; }
+  const seen = i => !blind && !masked.has(i) && (down[i] || performance.now() < (until[i] || 0)); /* a quick tap lasts long enough for the game to notice it */
+  const given = () => { if (!pad) return []; const still = blind || masked.has('stick'); return [{ id: pad.id, index: 0, connected: true, mapping: 'standard', timestamp: pad.timestamp, axes: [still ? 0 : pad.axes[0] || 0, still ? 0 : pad.axes[1] || 0, 0, 0], buttons: Array.from({ length: 17 }, (_, i) => { const p = i != L3 && !!seen(i); return { pressed: p, touched: p, value: +p }; }) }]; };
+  try { Object.defineProperty(navigator, 'getGamepads', { value: given, configurable: true }); } catch { Navigator.prototype.getGamepads = given; }
+  /* ---- the ring ---- */
+  const ring = document.createElement('div'); ring.id = 'deckring'; ring.hidden = true; let on = null, forced = null, spot = null, mark = '';
+  const mid = e => { const r = e.getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2, r }; };
+  /* what can be pressed just now: shown, not greyed out, and not under something else. A list that scrolls counts as a whole */
+  const can = () => [...document.querySelectorAll('#stage button:not(:disabled)')].filter(e => { if (!shows(e)) return false; const { x, y, r } = mid(e), s = e.closest('#hfood,#pause section'); if (s && s.scrollHeight > s.clientHeight + 2) { const q = s.getBoundingClientRect(); if (y < q.top || y > q.bottom) return true; } if (r.width < 4 || x < 0 || y < 0 || x >= innerWidth || y >= innerHeight) return false; const t = document.elementFromPoint(x, y); return !!t && (e.contains(t) || t.contains(e) && t.closest('button') == e); });
+  const point = (e, kind) => e?.dispatchEvent(new PointerEvent(kind, { bubbles: false, pointerType: 'mouse' })), sign = e => e.textContent.replace(/\d+/g, '') + (e.dataset.k || '') + (e.dataset.i || '') + e.className.replace('decked', '').trim();
+  function lay(e) { if (on != e) { on?.classList.remove('decked'); if (on?.isConnected) point(on, 'pointerleave'); on = e; if (e) { e.scrollIntoView({ block: 'nearest', inline: 'nearest' }); e.classList.add('decked'); point(e, 'pointerenter'); } } ring.hidden = !e; if (!e) { spot = null; return; } spot = mid(e); mark = sign(e); const { r } = spot; Object.assign(ring.style, { left: r.x - 5 + 'px', top: r.y - 5 + 'px', width: r.width + 4 + 'px', height: r.height + 4 + 'px' }); }
+  function off() { lay(null); forced = null; for (const i of [A, B, UP, DOWN, LEFT, RIGHT]) down[i] && masked.add(i); }
+  function go(dx, dy, all) { let l = can(); if (forced && !all) l = l.filter(e => forced.contains(e)); if (!l.length) return lay(null); if (!on) { const main = l.find(e => e.matches('.main,.spend,.take') && !e.dataset.i) || l.find(e => !e.dataset.i) || l[0]; return lay(main); } let best = null, m = 1e9; for (const e of l) { if (e == on) continue; const q = mid(e), a = spot.r, b = q.r; /* gaps between edges, so a wide button isn't far away */ const gx = Math.max(0, b.left - a.right, a.left - b.right), gy = Math.max(0, b.top - a.bottom, a.top - b.bottom), along = dx ? (q.x - spot.x) * dx : (q.y - spot.y) * dy, side = dx ? gy : gx, slide = dx ? Math.abs(q.y - spot.y) : Math.abs(q.x - spot.x); if (along < 4 || (dx ? gx : gy) < 0) continue; const s = (dx ? gx : gy) + side * 2.5 + slide * .25 + along * .1; if (s < m) { m = s; best = e; } } if (best) lay(best); }
+  /* the button may have been drawn anew by what it did: then the ring stays on the one that took its place */
+  function keep() { if (!on) return; const ok = e => e.isConnected && !e.disabled && shows(e); if (ok(on)) { const l = can(); if (l.includes(on)) return lay(on); } const near = can().find(e => { const q = mid(e); return Math.hypot(q.x - spot.x, q.y - spot.y) < 14 && sign(e) == mark; }); if (near) { on = null; return lay(near); } if (forced) { on = null; go(0, 0); } else off(); }
+  function click() { const e = on; if (!e) return; if (e.closest('#pause')) { e.focus(); } e.click(); }
+  /* ---- what the buttons do ---- */
+  const help = document.createElement('div'); help.id = 'deckhelp'; help.hidden = true; const table = l => '<dl>' + l.map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join('') + '</dl>';
+  help.innerHTML = `<div><h2>Controls</h2><section><div><h3>In a fight</h3>${table([['Left stick', 'Choose a square'], ['A', 'Move there, or strike'], ['Y', 'Next hero'], ['X, B, R1, R2, L2', 'Special moves. Each shows its button'], ['L1', 'Undo'], ['Menu \u2630', 'End turn'], ['View \u29c9', 'Manual or auto, once a stage is beaten'], ['B', 'Escape, when the game plays and one man is left']])}</div><div><h3>In the tavern</h3>${table([['Left stick', 'Choose a hero or the door'], ['A', 'Take, swap, or go out'], ['B', 'Back'], ['Menu \u2630', 'Head out'], ['X', 'Character page'], ['Y', 'Choose your heroes'], ['R1', 'Food and drink'], ['R2', 'Spend Virtus'], ['L1', 'Auto run'], ['L2', 'Full auto run']])}</div><div><h3>Choosing heroes</h3>${table([['Left stick', 'Next hero'], ['A', 'Take or leave him'], ['X, Y, R1, R2', 'See a special move'], ['View \u29c9', 'Character page. There, up and down choose, A buys'], ['L1', 'Next map'], ['L2', 'Unselect all'], ['Menu \u2630', 'Ready'], ['B', 'Back']])}</div></section><footer><b>Right stick</b> puts a gold ring on any button on the screen. <b>A</b> presses it, <b>B</b> lets go.<br><b>Press the right stick in</b> for the pause menu. <b>Press the left stick in</b> for this page. The touch screen works too.</footer></div>`;
+  let paused = null; function aid(to = help.hidden) { if (to == !help.hidden) return; help.hidden = !to; if (to) { paused = globalThis.PAUSED; globalThis.PAUSED = true; help.style.setProperty('--deck', Math.min(innerWidth / 1280, innerHeight / 800)); } else { globalThis.PAUSED = paused; hush(); } }
+  /* every button that is down now is kept from the game until it has been let go */
+  const hush = () => { down.forEach((d, i) => { if (d) masked.add(i); until[i] = 0; }); masked.add('stick'); };
+  /* ---- the first page ---- */
+  const cover = $('#deckload'), full = () => { if (!document.fullscreenElement && innerHeight < screen.height - 2) try { document.documentElement.requestFullscreen?.({ navigationUI: 'hide' })?.catch(() => {}); } catch {} };
+  let waiting = true, ready = false; function start() { if (!ready || !waiting) return; waiting = false; cover.remove(); full(); hush(); try { window.CORE?.sound?.wake?.(); } catch {} try { navigator.wakeLock?.request('screen').catch(() => {}); } catch {} try { navigator.storage?.persist?.().catch?.(() => {}); } catch {} }
+  cover.addEventListener('click', start); addEventListener('keydown', e => { if (waiting) { e.stopImmediatePropagation(); if (ready && ['Enter', ' '].includes(e.key)) { e.preventDefault(); start(); } } else if (!help.hidden) { e.stopImmediatePropagation(); if (!e.repeat) aid(false); } }, true); help.addEventListener('click', () => aid(false));
+  addEventListener('contextmenu', e => e.preventDefault()); addEventListener('mousemove', e => { if (e.movementX || e.movementY) document.body.classList.remove('pad'); });
+  addEventListener('pointerdown', () => { if (on && !forced) off(); }, true);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden && !waiting) try { navigator.wakeLock?.request('screen').catch(() => {}); } catch {} });
+  /* ---- the clock: 60 times a second. hit: went down just now ---- */
+  const wait = {}; function ways(k, x, y, t) { const d = Math.hypot(x, y) < .5 ? null : Math.abs(x) > Math.abs(y) ? [Math.sign(x), 0] : [0, Math.sign(y)], w = wait[k] ||= { d: '', at: 0 }; if (!d) { w.d = ''; return null; } if (String(d) != w.d) { w.d = String(d); w.at = t + 360; return d; } if (t >= w.at) { w.at = t + 130; return d; } return null; }
+  function beat() {
+    pad = read(); const t = performance.now(), was = down; down = pad ? pad.buttons.map(b => b.pressed || b.value > .5) : []; const hit = i => down[i] && !was[i]; for (const i of [...masked]) if (i == 'stick' ? Math.hypot(pad?.axes[0] || 0, pad?.axes[1] || 0) < .3 : !down[i]) masked.delete(i); down.forEach((d, i) => { if (d && !was[i] && !masked.has(i)) until[i] = t + 70; }); if (down.some(Boolean) || live(pad)) document.body.classList.add('pad');
+    if (waiting) { blind = true; if (ready && [A, 9].some(hit)) start(); return; }
+    if (!help.hidden) { blind = true; if (down.some((_, i) => hit(i))) aid(false); return; } if (hit(L3)) { aid(true); blind = true; return; }
+    /* after a fight the page of results has nothing but buttons: there the left stick and the cross move the ring too */
+    const top = $('#pause:not([hidden])') || $('#intro:not([hidden])') || $('#onroad'), res = !top && !shows($('#heroes')) && !shows($('#hub')) && shows($('#results')) && $('#results'); if (res && forced != res) { forced = res; if (!on) go(0, 0); } else if (!res && forced) off();
+    /* View changes between playing by hand and letting the game play, once that choice is there (key M) */
+    if (hit(8) && !top && !shows($('#heroes')) && !shows($('#hub'))) { const other = [...document.querySelectorAll('#side .mode9 button:not(.on):not(:disabled)')].find(shows); if (other) { masked.add(8); until[8] = 0; other.click(); } }
+    const right = ways('right', pad?.axes[2] || 0, pad?.axes[3] || 0, t); if (right) on ? go(...right, true) : go(0, 0);
+    if (on) keep(); if (!on) { blind = false; masked.delete('ring'); return; }
+    const cross = [(down[RIGHT] ? 1 : 0) - (down[LEFT] ? 1 : 0), (down[DOWN] ? 1 : 0) - (down[UP] ? 1 : 0)], stick = Math.hypot(...cross) ? cross : [pad?.axes[0] || 0, pad?.axes[1] || 0], left = ways('left', ...stick, t);
+    if (forced) { if (left) go(...left); for (const i of [A, UP, DOWN, LEFT, RIGHT, 'stick']) masked.add(i); } else if (left) { off(); return; } else for (const i of [A, B]) masked.add(i);
+    if (hit(A)) click(); else if (hit(B) && !forced) { off(); masked.add(B); }
+  }
+  setInterval(beat, 16);
+  /* ---- setting off ---- */
+  const script = src => new Promise((ok, no) => { const s = document.createElement('script'); s.src = src; s.onload = ok; s.onerror = () => no(new Error(`${src} did not arrive`)); document.body.append(s); });
+  async function boot(list) { const say = cover.querySelector('span');
+    try { if ('serviceWorker' in navigator && location.protocol != 'file:') { await navigator.serviceWorker.register('sw.js').catch(() => {}); } await Promise.race([Promise.all(['18px Georgia', 'bold 18px Georgia', 'italic 18px Georgia'].map(f => document.fonts.load(f))), new Promise(r => setTimeout(r, 4000))]).catch(() => {}); for (const f of list) await script(f); document.body.append(ring, help);
+      await new Promise((ok, no) => { const t0 = Date.now(), n = setInterval(() => { if (window.READY) { clearInterval(n); ok(); } else if (Date.now() - t0 > 20000) say.textContent = 'Still loading. The first time takes longest'; if (Date.now() - t0 > 180000) { clearInterval(n); no(new Error('It took too long')); } }, 100); });
+      ready = true; cover.classList.add('ready'); say.textContent = 'Press A, or touch the screen'; cover.insertAdjacentHTML('beforeend', '<small>Press the left stick in at any time to see the controls</small>'); } catch (e) { console.error(e); say.className = 'bad'; say.textContent = `The game could not load. ${e.message}. Check the connection and load the page again.`; } }
+  return { tune, boot, aid, get ring() { return on; }, get waiting() { return waiting; } };
+})();

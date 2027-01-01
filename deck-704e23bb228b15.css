@@ -1,0 +1,18 @@
+/* Georgia isn't on a Steam Deck. Gelasio (SIL Open Font License) has the same widths, so everything fits as it was laid out */
+@font-face{font-family:Georgia;src:local('Georgia'),url(fonts/gelasio-400.woff2) format('woff2');font-weight:400;font-display:block}
+@font-face{font-family:Georgia;src:local('Georgia Bold'),url(fonts/gelasio-700.woff2) format('woff2');font-weight:700;font-display:block}
+@font-face{font-family:Georgia;src:local('Georgia Italic'),url(fonts/gelasio-400i.woff2) format('woff2');font-weight:400;font-style:italic;font-display:block}
+html,body{touch-action:none;user-select:none;-webkit-user-select:none;overscroll-behavior:none}
+body.pad,body.pad *{cursor:none!important}
+#deckload{position:fixed;inset:0;z-index:100;background:#0d0b12;color:#f0e0bc;font:24px Georgia,serif;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;text-align:center}
+#deckload b{font-size:64px;font-weight:400;color:#ffe2a0}#deckload small{font-size:19px;color:#c8b48c;line-height:1.5}#deckload.ready{background:#0d0b12d8}#deckload .bad{color:#ff8d78}
+#deckring{position:fixed;z-index:90;pointer-events:none;border:3px solid #ffe9b8;border-radius:5px;box-shadow:0 0 0 2px #000,0 0 18px #ffd66e,inset 0 0 10px #ffd66e66}
+#deckring[hidden],#deckhelp[hidden]{display:none}
+#moves .decked small{display:block!important}
+#deckhelp{position:fixed;inset:0;z-index:95;background:#050302d8;display:flex;align-items:center;justify-content:center;font-family:Georgia,serif;color:#f0e0bc}
+#deckhelp>div{width:1180px;box-sizing:border-box;padding:20px 30px;background:#120b08;border:2px solid #a8803c;border-radius:4px;transform:scale(var(--deck,1))}
+#deckhelp h2{margin:0 0 10px;font-size:34px;font-weight:400;color:#ffe2a0;text-align:center}#deckhelp section{display:grid;grid-template-columns:1fr 1fr 1fr;gap:26px}
+#deckhelp h3{margin:0 0 6px;font-size:23px;font-weight:400;color:#ffd66e}#deckhelp dl{margin:0;display:grid;grid-template-columns:86px 1fr;gap:5px 10px;font-size:18px;line-height:1.25}#deckhelp dt{color:#ffe2a0}#deckhelp dd{margin:0}
+#deckhelp footer{margin-top:14px;padding-top:12px;border-top:1px solid #6e5328;font-size:19px;line-height:1.5;text-align:center}#deckhelp footer b{font-weight:400;color:#ffe2a0}
+/* which button is which special move */
+body.pad #moves button:nth-child(1) b::before{content:'X';}body.pad #moves button:nth-child(2) b::before{content:'B';}body.pad #moves button:nth-child(3) b::before{content:'R1';}body.pad #moves button:nth-child(4) b::before{content:'R2';}body.pad #moves button:nth-child(5) b::before{content:'L2';}body.pad #moves b::before{display:inline-block;margin-right:8px;padding:0 6px;border:1px solid #a8803c;border-radius:9px;font-size:13px;line-height:18px;color:#ffe9b8;background:#0d0906;vertical-align:2px}
