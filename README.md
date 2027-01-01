@@ -4,7 +4,7 @@ A squad tactics game in Ancient Rome, made to fit a Steam Deck: 1280 x 800, full
 
 ## On a Steam Deck
 
-Every push builds the app: **Actions**, the newest **Build Steam Deck app** run, then **Artifacts**, `Roman-Tactics-SteamDeck`.
+A push does not build the app. To build one: **Actions**, **Build Steam Deck app**, **Run workflow**. When it is done, open the run and take `Roman-Tactics-SteamDeck` under **Artifacts**.
 
 1. In Desktop Mode, download it and extract the zip. Right-click the AppImage, Properties, Permissions, tick "Is executable".
 2. In Steam: Games, Add a Non-Steam Game, pick the AppImage.

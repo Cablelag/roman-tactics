@@ -1,7 +1,6 @@
 name: Build Steam Deck app
+# only when started by hand: Actions, Build Steam Deck app, Run workflow
 on:
-  push:
-    branches: [main]
   workflow_dispatch:
 permissions:
   contents: read
