@@ -1,0 +1,18 @@
+{
+  "name": "roman-tactics",
+  "productName": "Roman Tactics",
+  "version": "1.0.0",
+  "description": "Roman Tactics for the Steam Deck",
+  "author": "Cablelag",
+  "private": true,
+  "main": "main.js",
+  "scripts": { "start": "electron .", "dist": "electron-builder --linux AppImage --publish never" },
+  "devDependencies": { "electron": "^33.0.0", "electron-builder": "^25.1.8" },
+  "build": {
+    "appId": "io.github.cablelag.romantactics",
+    "productName": "Roman Tactics",
+    "files": ["main.js"],
+    "extraResources": [{ "from": "..", "to": "game", "filter": ["index.html", "sw.js", "manifest.webmanifest", "icon-*.png", "art-*.js", "game-*.js", "deck-*.js", "deck-*.css", "a/**", "fonts/**"] }],
+    "linux": { "target": "AppImage", "category": "Game", "icon": "../icon-512.png", "artifactName": "Roman-Tactics-v${version}.${ext}" }
+  }
+}

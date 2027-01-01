@@ -1,0 +1,26 @@
+name: Build Steam Deck app
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with: { node-version: 24 }
+      - run: npm install
+        working-directory: app
+      - run: npm version 1.0.${{ github.run_number }} --no-git-tag-version
+        working-directory: app
+      - run: npm run dist
+        working-directory: app
+      - uses: actions/upload-artifact@v6
+        with:
+          name: Roman-Tactics-SteamDeck-v1.0.${{ github.run_number }}
+          path: app/dist/*.AppImage
+          compression-level: 0
+          if-no-files-found: error
